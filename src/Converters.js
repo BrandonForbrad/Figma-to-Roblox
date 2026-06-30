@@ -25,6 +25,8 @@ const Settings = {
     UploadImages: false,
     DownloadImages: false,
     UploadEffects: false,
+    GenerateFusion: false, // True: also emit a Fusion-compatible ModuleScript alongside the UI
+    FusionOnly: false,     // True: skip the .rbxmx download and show the Fusion Lua source in a copy modal (requires GenerateFusion)
 };
 
 function ConvertFill(Fill, Object) {
@@ -571,6 +573,12 @@ const PropertyTypes = {// the only return value should be nothing or an object c
     },
     ["effects"]: (Value, Object, Node) => {
         Value.forEach(Effect => {
+            // Skip effects that have been toggled off in Figma's Effects panel.
+            // Without this, an invisible drop-shadow still inflates EffectRadius
+            // and shifts Position/Size, producing "strange positions" the user
+            // can't see in Figma. (Figma defaults `visible` to true on effects.)
+            if (Effect.visible === false) return;
+
             switch (Effect.type) {
                 case "INNER_SHADOW":
                 case "NOISE":

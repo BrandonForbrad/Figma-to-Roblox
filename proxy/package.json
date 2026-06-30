@@ -1,0 +1,18 @@
+{
+    "name": "figma-to-roblox-proxy",
+    "version": "1.0.0",
+    "description": "Local proxy server for the Figma to Roblox plugin. Forwards image uploads to the Roblox Open Cloud Assets API using the user's Cloud API key.",
+    "main": "server.js",
+    "private": true,
+    "scripts": {
+        "start": "node server.js",
+        "dev": "node --watch server.js"
+    },
+    "engines": {
+        "node": ">=18.0.0"
+    },
+    "dependencies": {
+        "cors": "^2.8.5",
+        "express": "^4.21.2"
+    }
+}

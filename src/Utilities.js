@@ -23,6 +23,7 @@ var Flags = {
     ApplyPadding: false, // True: will offset to account for padding (requires ApplyAnchorPoint to be enabled)
     ConvertAutoLayoutsToScrollFrames: true, // True: will convert auto layouts to scrolling frames globally
     IgnoreImageStrokeExport: true, // When uploading an element as an image this will remove the stroke on the uploaded image
+    CompensateForEffects: true, // True: inflate Size and shift Position so the Roblox bounding box includes drop shadow / blur / stroke effects (matches figma visual extent). False: skip the inflation - use raw figma position/size.
     UseLocalProxy: false, // True: use localhost:10582, False: use a proxy in nearest region
 
     // Debugging

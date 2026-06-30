@@ -68,6 +68,52 @@
             .tooltip:hover .tooltip-hoverspan {
                 visibility: visible;
             }
+
+            /* Fusion code modal (shown when FusionOnly is on) */
+            #fusion_modal {
+                display: none;
+                position: fixed;
+                top: 0; left: 0; right: 0; bottom: 0;
+                background: rgba(0, 0, 0, 0.55);
+                z-index: 1000;
+                padding: 1rem;
+                box-sizing: border-box;
+            }
+            #fusion_modal.shown { display: flex; flex-direction: column; }
+            #fusion_modal_inner {
+                background: var(--figma-color-bg);
+                color: var(--figma-color-text);
+                border-radius: 6px;
+                padding: 0.75rem;
+                flex: 1;
+                display: flex;
+                flex-direction: column;
+                min-height: 0;
+            }
+            #fusion_modal_header {
+                display: flex;
+                align-items: center;
+                gap: 0.4rem;
+                margin-bottom: 0.5rem;
+                flex-wrap: wrap;
+            }
+            #fusion_modal_header h4 { margin: 0; flex: 1 1 100%; }
+            #fusion_modal_header button { flex: 0 0 auto; }
+            #fusion_close {
+                margin-left: auto;
+                font-weight: 600;
+            }
+            #fusion_modal_code {
+                flex: 1;
+                width: 100%;
+                box-sizing: border-box;
+                font-family: ui-monospace, Menlo, Consolas, monospace;
+                font-size: 12px;
+                resize: none;
+                overflow: auto;
+                field-sizing: auto;
+                white-space: pre;
+            }
         </style>
 
         <div id="upload_progress" hidden>
@@ -78,6 +124,18 @@
 
 
         <a id="download" href="#" download="export.rbxmx" style="display:none;">Download</a>
+
+        <div id="fusion_modal">
+            <div id="fusion_modal_inner">
+                <div id="fusion_modal_header">
+                    <h4>Fusion Code</h4>
+                    <button id="fusion_copy_build" type="button">Copy build only</button>
+                    <button id="fusion_copy_all" type="button">Copy all</button>
+                    <button id="fusion_close" type="button">Done</button>
+                </div>
+                <textarea id="fusion_modal_code" readonly></textarea>
+            </div>
+        </div>
 
         <div>
             <button id="convselect">Convert Selection</button>
@@ -168,6 +226,28 @@
                 <svg class="info-marker"></svg>
                 <div class="tooltip-hoverspan">
                     <span class="tooltip-text">Will export all Corner Radiuses with Scale, rather than Offsett (pixels)</span>
+                </div>
+            </div>
+            <label for="ScaleAllText">
+                <input type="checkbox" id="ScaleAllText" name="Scale all text" />
+                Scale all text
+            </label>
+            <div class="tooltip">
+                <svg class="info-marker"></svg>
+                <div class="tooltip-hoverspan">
+                    <span class="tooltip-text">Sets TextScaled = true on all TextLabels so the text auto-fits its (now-scaled) container. Pair with "Scale Position &amp; Size" so text doesn't stay at the original pixel TextSize.</span>
+                </div>
+            </div>
+            <div></div>
+
+            <label for="CompensateForEffects">
+                <input type="checkbox" id="CompensateForEffects" name="Compensate for Effects" />
+                Compensate for Effects
+            </label>
+            <div class="tooltip">
+                <svg class="info-marker"></svg>
+                <div class="tooltip-hoverspan">
+                    <span class="tooltip-text">When ON (default), inflates an element's Size and shifts its Position so the Roblox bounding box includes any drop shadow / layer blur / outside stroke. Turn OFF if your figma elements have effects (or strokes) that are pushing exported positions to negative/strange values.</span>
                 </div>
             </div>
             <div></div>
@@ -318,6 +398,30 @@
             </details>
         </div>
 
+        <div>
+            <h4>Code Generation (optional):</h4>
+
+            <input type="checkbox" id="GenerateFusion" name="Convert with Fusion Code" />
+            <label for="GenerateFusion">Convert with Fusion Code</label>
+            <div class="tooltip">
+                <svg class="info-marker"></svg>
+                <div class="tooltip-hoverspan">
+                    <span class="tooltip-text">Enable this to also export a ModuleScript named "FusionUI" alongside the UI. The script rebuilds the same tree using Fusion (New / Children) syntax, giving you a starting point for reactive UI code.</span>
+                </div>
+            </div>
+            <div></div>
+
+            <input type="checkbox" id="FusionOnly" name="Fusion Code Only" />
+            <label for="FusionOnly">Fusion Code Only (no .rbxmx download)</label>
+            <div class="tooltip">
+                <svg class="info-marker"></svg>
+                <div class="tooltip-hoverspan">
+                    <span class="tooltip-text">Requires "Convert with Fusion Code". Skips downloading the .rbxmx file and instead shows the generated Lua source in a copy dialog. Images still upload as normal.</span>
+                </div>
+            </div>
+            <div></div>
+        </div>
+
         <!--  -->
 
         <h5>
@@ -373,6 +477,21 @@
                     name: "UploadEffects",
                     id: "uploadeffects",
                     type: "checkbox"
+                },
+                {
+                    name: "GenerateFusion",
+                    id: "GenerateFusion",
+                    type: "checkbox",
+                },
+                {
+                    name: "FusionOnly",
+                    id: "FusionOnly",
+                    type: "checkbox",
+                },
+                {
+                    name: "TextScaled",
+                    id: "ScaleAllText",
+                    type: "checkbox",
                 },
 
                 {
@@ -432,6 +551,11 @@
                 {
                     name: "ConvertOffsetToScale",
                     id: "ConvertOffsetToScale",
+                    type: "checkbox",
+                },
+                {
+                    name: "CompensateForEffects",
+                    id: "CompensateForEffects",
                     type: "checkbox",
                 },
                 {
@@ -549,7 +673,7 @@
                         case "DefaultExport":
                             break;
                         case "CloudApiKey":
-                            TempSanitisedSettings[key] = (value.length > 960 && value.length < 970) ? "VALID" : "INVALID"
+                            TempSanitisedSettings[key] = (typeof value === "string" && value.length > 0) ? "SET" : "NOT SET"
                             break;
                         case "UploaderId":
                             TempSanitisedSettings[key] = ("#").repeat(value.length)
@@ -651,6 +775,48 @@
                 PostMessage({ type: 'AbortUpload' });
             }
 
+            // Fusion code modal: shown when Settings.FusionOnly is on and an
+            // export completes. Lets the user copy either the full module or
+            // just the `local build = { ... }` portion.
+            const FusionModal = document.getElementById("fusion_modal");
+            const FusionModalCode = document.getElementById("fusion_modal_code");
+
+            function CopyTextToClipboard(text, successMessage, errorMessage) {
+                const prevActive = document.activeElement;
+                const textArea = document.createElement('textarea');
+                textArea.value = text;
+                textArea.style.position = 'fixed';
+                textArea.style.left = '-999999px';
+                textArea.style.top = '-999999px';
+                document.body.appendChild(textArea);
+                textArea.focus();
+                textArea.select();
+                const ok = document.execCommand('copy');
+                textArea.remove();
+                if (prevActive && prevActive.focus) prevActive.focus();
+                if (ok) PostMessage({ type: "Notify", message: successMessage });
+                else PostMessage({ type: "Notify", error: true, message: errorMessage });
+            }
+
+            function ExtractBuildPortion(source) {
+                // Capture from `local build = {` to the matching `}` at
+                // 4-space indent (the closing brace of `local build`, since
+                // nested children sit at 8+ spaces).
+                const match = source.match(/local build = \{[\s\S]*?\n {4}\}/);
+                return match ? match[0] : source;
+            }
+
+            document.getElementById("fusion_copy_all").onclick = () => {
+                CopyTextToClipboard(FusionModalCode.value, "Copied Fusion module to clipboard", "Failed to copy Fusion module");
+            };
+            document.getElementById("fusion_copy_build").onclick = () => {
+                CopyTextToClipboard(ExtractBuildPortion(FusionModalCode.value), "Copied build portion to clipboard", "Failed to copy build portion");
+            };
+            document.getElementById("fusion_close").onclick = () => {
+                FusionModal.classList.remove("shown");
+                FusionModalCode.value = "";
+            };
+
             const DownloadLink = document.getElementById("download");
             var Images = [];
 
@@ -677,130 +843,185 @@
                 Images = [];
             }
 
-            function UploadImages() {
-                ImageUploadController = new AbortController();
+            // Send at most this many images per proxy request, and pause briefly
+            // between requests. Sending the whole batch in one giant POST is
+            // what's been crashing the Render proxy (request body OOMs / hits
+            // the upstream Roblox rate limit and the worker dies). Chunking
+            // keeps each request small and lets the proxy recover between
+            // batches.
+            const UPLOAD_CHUNK_SIZE = 2;
+            const UPLOAD_CHUNK_DELAY_MS = 500;
+            // When a chunk's fetch fails with a connection error (proxy
+            // crashed / restarted), wait this long and try the same chunk
+            // again exactly once before giving up on it. Most local proxy
+            // setups (nodemon, pm2, etc.) recover within ~2s.
+            const UPLOAD_RETRY_DELAY_MS = 2500;
+
+            async function UploadImages() {
                 UploadDelay = undefined;
 
+                // Snapshot the pending lists locally and reset the globals so
+                // any AddImageToUpload calls that happen mid-flight start a
+                // fresh batch instead of getting double-sent.
+                const PendingMeta = PendingImageUploads;
+                const PendingData = PendingImageDataUploads;
+                PendingImageUploads = [];
+                PendingImageDataUploads = [];
+
+                const TotalChunks = Math.ceil(PendingMeta.length / UPLOAD_CHUNK_SIZE);
+                console.log(`UploadImages: chunking ${PendingMeta.length} images into ${TotalChunks} batch(es) of up to ${UPLOAD_CHUNK_SIZE}`);
+
                 try {
-                    console.log("PendingImageDataUploads:", PendingImageDataUploads)
-
-                    fetch(Settings.UseLocalProxy ? "http://localhost:10582" : "https://figma-to-roblox-proxy.onrender.com", {
-                        method: "POST",
-                        signal: ImageUploadController.signal,
-                        headers: {
-                            ["p"]: Settings.UseLocalProxy ? "f1a8" : "f1a8",
-                            ["k"]: Settings.CloudApiKey,
-                            ["Content-Type"]: "application/json"
-                        },
-                        body: JSON.stringify([
-                            parseFloat(Settings.UploaderId),
-                            Settings.UploaderType === "user" ? 0 : 1,
-                            PendingImageDataUploads
-                        ])
-                    })
-                    .then(async res => {
-                        const Response = await res.text();
-                        const ImageUploadResults = Response.match(/([bes]:[^\n]+)/mg);
-
-                        console.warn("upload response:", Response)
-
-                        if (Response === "") {
-                            throw new Error("Proxy returned an empty response")
-                            return;
-                        }
-
-                        ImageUploadResults.forEach((RawUploadResponse, ImageIndex) => {
-                            console.log(PendingImageUploads[ImageIndex], RawUploadResponse)
-
-                            const ImageUploadRequest = PendingImageUploads[ImageIndex];
-                            if (!ImageUploadRequest || !ImageUploadRequest.Id) return console.error("Image Upload has no 'Id' property!", ImageUploadRequest, PendingImageUploads, "ImageIndex:", ImageIndex);
-                            const [_, Type, UploadResponse] = RawUploadResponse.match(/([bes]):(.*)\n?/)
-
-                            PendingImageUploads[ImageIndex] = false;
-
-                            switch (Type) {
-                                case "b": // Success (body / asset id)
-                                    NumImagesFinished += 1;
-                                    if (UploadResponse.match(/^op-/)) {
-                                        console.log("saving Upload Operation Id:", UploadResponse.match(/^op-(.*)/)[1])
-                                        PostMessage({type: "UpdateOperationId", id: ImageUploadRequest.Id, data: UploadResponse.match(/^op-(.*)/)[1], co: true});
-                                        // TODO: TEMPORARY, While Upload Operations aren't acted upon:
-                                        PostImageUploaded(ImageUploadRequest.Id, {
-                                            assetId: PLACEHOLDER_IMAGE
-                                        })
-                                    } else PostImageUploaded(ImageUploadRequest.Id, {
-                                        assetId: UploadResponse
-                                    })
-                                    break;
-                                case "s": // Issue (status code)
-                                    console.error(`Server returned an issue "${UploadResponse}"`);
-                                    PostMessage({ type: "UploadError", message: "Roblox error code: \"" + UploadResponse + "\"" });
-                                    PostImageUploaded(ImageUploadRequest.Id, {
-                                        imageContent: PLACEHOLDER_IMAGE
-                                    });
-                                    break;
-                                case "e": // Error (error)
-                                    console.error(`Server returned an error "${UploadResponse}"`);
-                                    PostMessage({ type: "UploadError", message: "Roblox error message: \"" + UploadResponse + "\""  });
-                                    PostImageUploaded(ImageUploadRequest.Id, {
-                                        imageContent: PLACEHOLDER_IMAGE
-                                    });
-                                    break;
+                    for (let offset = 0; offset < PendingMeta.length; offset += UPLOAD_CHUNK_SIZE) {
+                        if (AbortUpload) {
+                            // User cancelled mid-upload; placeholder the rest.
+                            for (let i = offset; i < PendingMeta.length; i++) {
+                                const m = PendingMeta[i];
+                                if (m && m.Id) PostImageUploaded(m.Id, { imageContent: PLACEHOLDER_IMAGE });
                             }
-                        })
-
-                        if (NumImagesFinished !== NumImagesTotal) {
-                            PendingImageUploads.forEach((data) => {
-                                if (data) {
-                                    PostImageUploaded(data.Id, {
-                                        imageContent: PLACEHOLDER_IMAGE
-                                    })
-                                }
-                            })
+                            break;
                         }
 
-                        PendingImageUploads = [];
-                        PendingImageDataUploads = [];
-                        ImageUploadController = undefined;
-                    })
-                    .catch(async res => {
-                        NumImagesFinished += 1;
+                        const ChunkIndex = Math.floor(offset / UPLOAD_CHUNK_SIZE) + 1;
+                        const ChunkMeta = PendingMeta.slice(offset, offset + UPLOAD_CHUNK_SIZE);
+                        const ChunkData = PendingData.slice(offset, offset + UPLOAD_CHUNK_SIZE);
 
-                        let Message = `"${res.statusText || res.message}"`;
-                        console.error(`Server returned unexpected response: ${Message}`);
+                        // Body size diagnostic: each PNG byte becomes 2-4 chars
+                        // when serialised as a JSON number array, so a single
+                        // "small" image can balloon to multi-MB. If the proxy
+                        // is OOMing this is the number to look at.
+                        const ChunkBodyBytes = ChunkData.reduce((sum, entry) => sum + (Array.isArray(entry[1]) ? entry[1].length : 0), 0);
+                        console.log(`  chunk ${ChunkIndex}/${TotalChunks}: ${ChunkMeta.length} image(s), ~${(ChunkBodyBytes / 1024).toFixed(0)} KB raw (` +
+                            ChunkMeta.map(m => m && m.Name).join(", ") + ")");
 
-                        if (Settings.UseLocalProxy && Message === "\"Failed to fetch\"") {
-                            PostMessage({ type: "UploadError", message: "FAILED to upload images, the Locally Hosted Proxy is not running! Please ensure it is running before continuing,", raw: true, includeHelp: true });
-                        } else PostMessage({ type: "UploadError", message: Message || "Proxy server error" });
+                        let ChunkResponse = null;
+                        let ChunkError = null;
 
+                        for (let attempt = 1; attempt <= 2; attempt++) {
+                            if (AbortUpload) break;
 
-                        PendingImageUploads.forEach(data => {
-                            if (!data || !data.Id) return console.error("Image Upload has no 'Id' property!", ImageUploadRequest)
-                            PostImageUploaded(data.Id, {
-                                imageContent: PLACEHOLDER_IMAGE
+                            ImageUploadController = new AbortController();
+
+                            try {
+                                const res = await fetch(Settings.UseLocalProxy ? "http://localhost:10582" : "https://figma-to-roblox-proxy.onrender.com", {
+                                    method: "POST",
+                                    signal: ImageUploadController.signal,
+                                    headers: {
+                                        ["p"]: Settings.UseLocalProxy ? "f1a8" : "f1a8",
+                                        ["k"]: Settings.CloudApiKey,
+                                        ["Content-Type"]: "application/json"
+                                    },
+                                    body: JSON.stringify([
+                                        parseFloat(Settings.UploaderId),
+                                        Settings.UploaderType === "user" ? 0 : 1,
+                                        ChunkData
+                                    ])
+                                });
+
+                                ChunkResponse = await res.text();
+                                ChunkError = null;
+                                break; // success
+                            } catch (chunkErr) {
+                                ChunkError = chunkErr;
+                                const isAbort = chunkErr && (chunkErr.name === "AbortError" || AbortUpload);
+                                const isConnFailure = chunkErr && /Failed to fetch|network|ECONNRESET|ECONNREFUSED/i.test(chunkErr.message || "");
+
+                                if (isAbort) break; // user cancelled, don't retry
+                                if (attempt < 2 && isConnFailure) {
+                                    console.warn(`  chunk ${ChunkIndex}: fetch failed (${chunkErr.message}); retrying in ${UPLOAD_RETRY_DELAY_MS}ms...`);
+                                    await new Promise(r => setTimeout(r, UPLOAD_RETRY_DELAY_MS));
+                                    continue;
+                                }
+                                break; // non-retryable or final attempt
+                            }
+                        }
+
+                        if (ChunkError) {
+                            const WasAborted = ChunkError && (ChunkError.name === "AbortError" || AbortUpload);
+                            const Message = `"${ChunkError.statusText || ChunkError.message}"`;
+
+                            if (!WasAborted) {
+                                console.error(`  chunk ${ChunkIndex}: gave up after retries: ${Message}`);
+                                if (Settings.UseLocalProxy && /Failed to fetch/i.test(ChunkError.message || "")) {
+                                    PostMessage({ type: "UploadError", message: "FAILED to upload images, the Locally Hosted Proxy is not responding! It may have crashed - check its terminal output. ", raw: true, includeHelp: true });
+                                } else {
+                                    PostMessage({ type: "UploadError", message: Message || "Proxy server error" });
+                                }
+                            } else {
+                                console.warn(`  chunk ${ChunkIndex}: aborted by user`);
+                            }
+
+                            ChunkMeta.forEach(data => {
+                                if (!data || !data.Id) return;
+                                PostImageUploaded(data.Id, { imageContent: PLACEHOLDER_IMAGE });
                             });
-                        })
+                        } else {
+                            console.warn(`  chunk ${ChunkIndex} response:`, ChunkResponse);
 
-                        PendingImageUploads = [];
-                        PendingImageDataUploads = [];
-                        ImageUploadController = undefined;
-                    })
-                } catch (e) {
-                    console.error(`Server returned unexpected response: "${e}"`);
+                            if (ChunkResponse === "") {
+                                console.error(`  chunk ${ChunkIndex}: proxy returned empty response`);
+                                PostMessage({ type: "UploadError", message: "Proxy returned an empty response" });
+                                ChunkMeta.forEach(data => {
+                                    if (data && data.Id) PostImageUploaded(data.Id, { imageContent: PLACEHOLDER_IMAGE });
+                                });
+                            } else {
+                                const ImageUploadResults = ChunkResponse.match(/([bes]:[^\n]+)/mg) || [];
 
-                    let Message = (e && e.message)
-                    if (Settings.UseLocalProxy && Message === "Failed to fetch") {
-                        Message = "Locally hosted proxy is not running!"
+                                ImageUploadResults.forEach((RawUploadResponse, ImageIndex) => {
+                                    const ImageUploadRequest = ChunkMeta[ImageIndex];
+                                    if (!ImageUploadRequest || !ImageUploadRequest.Id) return console.error("Image Upload has no 'Id' property!", ImageUploadRequest, ChunkMeta, "ImageIndex:", ImageIndex);
+                                    const [_, Type, UploadResponse] = RawUploadResponse.match(/([bes]):(.*)\n?/);
+
+                                    ChunkMeta[ImageIndex] = false;
+
+                                    switch (Type) {
+                                        case "b": // Success (body / asset id)
+                                            NumImagesFinished += 1;
+                                            if (UploadResponse.match(/^op-/)) {
+                                                console.log("saving Upload Operation Id:", UploadResponse.match(/^op-(.*)/)[1]);
+                                                PostMessage({type: "UpdateOperationId", id: ImageUploadRequest.Id, data: UploadResponse.match(/^op-(.*)/)[1], co: true});
+                                                // TODO: TEMPORARY, While Upload Operations aren't acted upon:
+                                                PostImageUploaded(ImageUploadRequest.Id, {
+                                                    assetId: PLACEHOLDER_IMAGE
+                                                });
+                                            } else PostImageUploaded(ImageUploadRequest.Id, {
+                                                assetId: UploadResponse
+                                            });
+                                            break;
+                                        case "s": // Issue (status code)
+                                            console.error(`Server returned an issue "${UploadResponse}"`);
+                                            PostMessage({ type: "UploadError", message: "Roblox error code: \"" + UploadResponse + "\"" });
+                                            PostImageUploaded(ImageUploadRequest.Id, {
+                                                imageContent: PLACEHOLDER_IMAGE
+                                            });
+                                            break;
+                                        case "e": // Error (error)
+                                            console.error(`Server returned an error "${UploadResponse}"`);
+                                            PostMessage({ type: "UploadError", message: "Roblox error message: \"" + UploadResponse + "\""  });
+                                            PostImageUploaded(ImageUploadRequest.Id, {
+                                                imageContent: PLACEHOLDER_IMAGE
+                                            });
+                                            break;
+                                    }
+                                });
+
+                                // Any chunk entries that never received a response.
+                                ChunkMeta.forEach((data) => {
+                                    if (data && data.Id) {
+                                        PostImageUploaded(data.Id, { imageContent: PLACEHOLDER_IMAGE });
+                                    }
+                                });
+                            }
+                        }
+
+                        // Brief pause between chunks so we don't hammer the proxy
+                        // (and so it has time to GC between Roblox API calls).
+                        if (offset + UPLOAD_CHUNK_SIZE < PendingMeta.length && !AbortUpload) {
+                            await new Promise(r => setTimeout(r, UPLOAD_CHUNK_DELAY_MS));
+                        }
                     }
-
-                    NumImagesFinished += 1;
-                    PendingImageUploads = [];
-                    PendingImageDataUploads = [];
+                } finally {
                     ImageUploadController = undefined;
-                    PostMessage({ type: "UploadError", message: Message || "Proxy server error" });
-                    PostImageUploaded(data.Id, {
-                        imageContent: PLACEHOLDER_IMAGE
-                    });
                 }
             }
 
@@ -912,6 +1133,24 @@
 
                         DownloadImages();
                         break;
+                    case "ShowFusionCode":
+                        FusionModalCode.value = data || "";
+                        FusionModal.classList.add("shown");
+
+                        NumImagesTotal = 0;
+                        NumImagesFinished = 0;
+                        NumImagesPendingApproval = 0;
+                        NumImagesFailed = 0;
+
+                        setTimeout(() => {
+                            if (NumImagesTotal === 0) {
+                                document.getElementById("upload_progress").setAttribute("hidden", true);
+                                UploadStatus.textContent = "";
+                            }
+                        }, 5000);
+
+                        DownloadImages();
+                        break;
                     // case "CheckOperation":
                     //     if (AbortUpload) return;
                     //     PendingImageOperations.push(data.operationId || data.Id)
@@ -935,9 +1174,9 @@
                                 imageContent: PLACEHOLDER_IMAGE
                             });
                             return;
-                        } else if (!Settings.CloudApiKey || !Settings.UploaderId || !(Settings.CloudApiKey.length > 960 && Settings.CloudApiKey.length < 970) || Settings.UploaderId == "") {
-                            console.warn("Cloud API Key is not set");
-                            PostMessage({ type: "UploadError", message: "Cloud API Key is not set, please create one at: https://create.roblox.com/dashboard/credentials?activeTab=ApiKeysTab\n" });
+                        } else if (!Settings.CloudApiKey || !Settings.UploaderId || Settings.UploaderId == "") {
+                            console.warn("Cloud API Key or UploaderId is not set");
+                            PostMessage({ type: "UploadError", message: "Cloud API Key or UploaderId is not set, please create one at: https://create.roblox.com/dashboard/credentials?activeTab=ApiKeysTab\n" });
                             PostImageUploaded(data.Id, {
                                 imageContent: PLACEHOLDER_IMAGE
                             });
